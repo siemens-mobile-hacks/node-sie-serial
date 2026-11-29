@@ -4,3 +4,6 @@ packages:
 allowBuilds:
   esbuild: true
   usb: false
+
+minimumReleaseAgeExclude:
+  - serialport-bindings-webusb@0.2.1

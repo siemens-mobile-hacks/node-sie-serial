@@ -12,23 +12,27 @@ npm i @sie-js/serial
 
 # Examples
 
-| Protocol | Example                                                                                                  | Description                      |
-|----------|----------------------------------------------------------------------------------------------------------|----------------------------------|
-| BFC      | [examples/bfc.ts](https://github.com/siemens-mobile-hacks/node-sie-serial/blob/main/examples/bfc.ts)     | Siemens Debug protocol           |
-| CGSN     | [examples/cgsn.ts](https://github.com/siemens-mobile-hacks/node-sie-serial/blob/main/examples/cgsn.ts)   | ArmDebugger protocol             |
-| AT       | [examples/atc.ts](https://github.com/siemens-mobile-hacks/node-sie-serial/blob/main/examples/atc.ts)     | Modem AT commadns protocol       |
-| PPP      | [examples/ppp.ts](https://github.com/siemens-mobile-hacks/node-sie-serial/blob/main/examples/ppp.ts)     | PPP over a modem data connection |
-| BSL      | [examples/bsl.ts](https://github.com/siemens-mobile-hacks/node-sie-serial/blob/main/examples/bsl.ts)     | Serial Bootstrap Loader protocol |
-| DWD      | [examples/dwd.ts](https://github.com/siemens-mobile-hacks/node-sie-serial/blob/main/examples/dwd.ts)     | APOXI debug protocol (DWDIO)     |
-| CHAOS    | [examples/chaos.ts](https://github.com/siemens-mobile-hacks/node-sie-serial/blob/main/examples/chaos.ts) | Chaos flasher protocol           |
-| OBEX     | [examples/obex.ts](https://github.com/siemens-mobile-hacks/node-sie-serial/blob/main/examples/obex.ts)   | FlexMem file system protocol     |
+| Protocol    | Example                                                                                                              | Description                      |
+|-------------|----------------------------------------------------------------------------------------------------------------------|----------------------------------|
+| BFC         | [examples/bfc.ts](https://github.com/siemens-mobile-hacks/node-sie-serial/blob/main/examples/bfc.ts)                 | Siemens Debug protocol           |
+| CGSN        | [examples/cgsn.ts](https://github.com/siemens-mobile-hacks/node-sie-serial/blob/main/examples/cgsn.ts)               | ArmDebugger protocol             |
+| AT          | [examples/atc.ts](https://github.com/siemens-mobile-hacks/node-sie-serial/blob/main/examples/atc.ts)                 | Modem AT commadns protocol       |
+| PPP         | [examples/ppp.ts](https://github.com/siemens-mobile-hacks/node-sie-serial/blob/main/examples/ppp.ts)                 | PPP over a modem data connection |
+| BSL         | [examples/bsl.ts](https://github.com/siemens-mobile-hacks/node-sie-serial/blob/main/examples/bsl.ts)                 | Serial Bootstrap Loader protocol |
+| DWD         | [examples/dwd.ts](https://github.com/siemens-mobile-hacks/node-sie-serial/blob/main/examples/dwd.ts)                 | APOXI debug protocol (DWDIO)     |
+| CHAOS       | [examples/chaos.ts](https://github.com/siemens-mobile-hacks/node-sie-serial/blob/main/examples/chaos.ts)             | Chaos flasher protocol           |
+| Preloader89 | [examples/preloader89.ts](https://github.com/siemens-mobile-hacks/node-sie-serial/blob/main/examples/preloader89.ts) | PMB887X RAM preloader protocol   |
+| Flasher89   | [examples/flasher89.ts](https://github.com/siemens-mobile-hacks/node-sie-serial/blob/main/examples/flasher89.ts)     | PMB887X CFI flasher protocol     |
+| OBEX        | [examples/obex.ts](https://github.com/siemens-mobile-hacks/node-sie-serial/blob/main/examples/obex.ts)               | FlexMem file system protocol     |
 
 # Tests
 
 ```shell
-pnpm test                                             # unit tests
-pnpm test:obex-emulator                               # OBEX against an emulated phone
-OBEX_E2E_DEVICE=/dev/ttyUSB0 pnpm test:obex-hardware  # OBEX against a phone on a cable
+pnpm test                                                     # unit tests
+pnpm test:obex-emulator                                       # OBEX against an emulated phone
+OBEX_E2E_DEVICE=/dev/ttyUSB0 pnpm test:obex-hardware          # OBEX against a phone on a cable
+PRELOADER89_PORT=/dev/ttyUSB0 pnpm test:preloader89-hardware  # Preloader89 against a phone on a cable
+FLASHER89_PORT=/dev/ttyUSB0 pnpm test:flasher89-hardware      # Flasher89 against a phone on a cable (read-only)
 ```
 
 The OBEX e2e tests run against a phone firmware in

@@ -13,5 +13,7 @@ export * from './dwd/DWD.js';
 export * from './ebl/EBL.js';
 export * from './obex/OBEX.js';
 export * from './boot/ChaosLoader.js';
+export * from './preloader89/Preloader89.js';
+export * from './flasher89/Flasher89.js';
 export * from './io.js';
 export { delay, getUSBDeviceName, retryAsyncOnError } from './utils.js';
