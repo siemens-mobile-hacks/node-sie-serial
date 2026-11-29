@@ -14,11 +14,12 @@ import {
 	IoWriteResult,
 } from '#src/io.js';
 import { compressLz4Block, createLz4HashTable, decompressLz4Block } from '#src/lz4.js';
-import { Preloader89, Preloader89ConnectOptions, Preloader89Platform } from '#src/preloader89/Preloader89.js';
+import { Preloader89, Preloader89CodeProvider, Preloader89ConnectOptions } from '#src/preloader89/Preloader89.js';
 import { hexdump } from '#src/utils.js';
 import { xxh32 } from '#src/xxh32.js';
 
 const debug = createDebug('flasher89');
+const debugTrx = createDebug('flasher89:trx');
 
 const MAGIC						= 0x8956;
 const HEADER_SIZE				= 8;
@@ -94,7 +95,9 @@ type Frame = {
 	payload: Buffer;
 };
 
-export type Flasher89ConnectOptions = Preloader89ConnectOptions;
+export type Flasher89ConnectOptions = Preloader89ConnectOptions & {
+	flasherCode?: Preloader89CodeProvider;
+};
 
 export type Flasher89Info = {
 	chipId: number;
@@ -141,9 +144,9 @@ export class Flasher89DeviceError extends Flasher89Error {
 
 class LinkError extends Error {}
 
-async function loadFlasherCode(): Promise<(platform: Preloader89Platform) => Buffer> {
+async function loadFlasherCode(): Promise<Preloader89CodeProvider> {
 	const codes = await import('./flasher89.bin.js');
-	return (platform) => {
+	return ({ platform }) => {
 		switch (platform) {
 			case 'siemens':
 				return codes.FLASHER89_SIEMENS;
@@ -210,12 +213,17 @@ export class Flasher89 extends BaseSerialProtocol {
 	private readonly lz4HashTable = createLz4HashTable();
 
 	async connect(options: Flasher89ConnectOptions): Promise<void> {
-		const getFlasherCode = await loadFlasherCode();
+		const { flasherCode, ...preloaderOptions } = options;
+		const getFlasherCode = flasherCode ?? await loadFlasherCode();
 
 		const preloader = new Preloader89(this.port);
-		await preloader.connect(options);
+		await preloader.connect(preloaderOptions);
 
-		const code = getFlasherCode(preloader.getPlatform());
+		const code = await getFlasherCode({
+			platform: preloader.getPlatform(),
+			cpu: preloader.getCpu(),
+			bootLoader: preloader.getBootLoader(),
+		});
 		const address = code.readUInt32LE(LOAD_ADDRESS_OFFSET);
 		await preloader.writeMemory(address, code);
 		await preloader.execute(address, address, code);
@@ -523,7 +531,7 @@ export class Flasher89 extends BaseSerialProtocol {
 	}
 
 	private async sendFrame(type: FrameType, seq: number, payload: Buffer): Promise<void> {
-		debug.enabled && debug(sprintf('[TX] %s seq=%02X size=%d', FrameType[type], seq, payload.length));
+		debugTrx.enabled && debugTrx(sprintf('TX %s seq=%02X %s', FrameType[type], seq, payload.toString('hex')));
 		await this.port.write(encodeFrame(type, seq, payload));
 	}
 
@@ -557,7 +565,7 @@ export class Flasher89 extends BaseSerialProtocol {
 		if (body.readUInt32LE(size) != getFrameHash(header, payload))
 			return undefined;
 
-		debug.enabled && debug(sprintf('[RX] %s seq=%02X size=%d', FrameType[type], seq, size));
+		debugTrx.enabled && debugTrx(sprintf('RX %s seq=%02X %s', FrameType[type], seq, payload.toString('hex')));
 		return { type, seq, payload };
 	}
 

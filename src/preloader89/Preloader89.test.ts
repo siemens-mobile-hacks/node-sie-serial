@@ -21,10 +21,30 @@ test('loads the preloader for the detected CPU', async () => {
 	expect(phone.bootCode).toEqual(PRELOADER89_SIEMENS_PMB8876);
 	expect(preloader.getCpu()).toBe('pmb8876');
 	expect(preloader.getPlatform()).toBe('siemens');
+	expect(preloader.getBootLoader()).toBe('bsl');
+	expect(preloader.getBootLoaderInfo()).toBeUndefined();
 	expect(preloader.getInfo()).toEqual({
 		features: Preloader89Feature.LZ4 | Preloader89Feature.SET_SPEED,
 		maxPayloadSize: 0x1000,
 	});
+	await port.close();
+});
+
+test('loads the boot code of the caller', async () => {
+	const { port, phone } = await openFakeLoaderPhone();
+	const preloader = new Preloader89(port);
+	const code = Buffer.from('custom preloader');
+	const infos: object[] = [];
+	await preloader.connect({
+		platform: 'apoxi',
+		preloaderCode: (info) => {
+			infos.push(info);
+			return code;
+		},
+	});
+
+	expect(phone.bootCode).toEqual(code);
+	expect(infos).toEqual([{ platform: 'apoxi', cpu: 'pmb8876', bootLoader: 'bsl' }]);
 	await port.close();
 });
 

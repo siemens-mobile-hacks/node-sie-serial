@@ -48,6 +48,26 @@ test('loads the flasher through the preloader', async () => {
 	await port.close();
 });
 
+test('loads the flasher of the caller', async () => {
+	const { port, phone } = await openFakeLoaderPhone();
+	const flasher = new Flasher89(port);
+	const code = Buffer.alloc(0x40, 0xAA);
+	code.writeUInt32LE(FAKE_RAM_ADDRESS + 0x200, 12);
+	const infos: object[] = [];
+	await flasher.connect({
+		platform: 'siemens',
+		flasherCode: async (info) => {
+			infos.push(info);
+			return code;
+		},
+	});
+
+	expect(phone.ram.subarray(0x200, 0x200 + code.length)).toEqual(code);
+	expect(phone.entryAddress).toBe(FAKE_RAM_ADDRESS + 0x200);
+	expect(infos).toEqual([{ platform: 'siemens', cpu: 'pmb8876', bootLoader: 'bsl' }]);
+	await port.close();
+});
+
 test('runs the simple commands', async () => {
 	const { port, phone, flasher } = await connectFlasher();
 
