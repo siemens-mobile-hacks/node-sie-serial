@@ -55,6 +55,18 @@ type EBLPacket = {
 	payload: Buffer;
 };
 
+interface EBLMemoryConfigEBU {
+	cs: number;
+	addrsel: number;
+	buscon: number;
+	busap: number;
+}
+
+interface EBLMemoryConfig {
+	header?: Buffer;
+	entries: EBLMemoryConfigEBU[];
+}
+
 async function loadEBLCode(): Promise<(cpu: BSLCpu) => Buffer> {
 	const [{ EBL_SGOLD1 }, { EBL_SGOLD2 }, { EBL_SGOLD3 }] = await Promise.all([
 		import('./ebl_sgold1.bin.js'),
@@ -146,11 +158,31 @@ export class EBL extends BaseSerialProtocol {
 		return response[0];
 	}
 
-	async configureMemory(config: Buffer): Promise<Buffer> {
-		if (config.length != 0x58)
-			throw new EBLError('Memory configuration must be exactly 0x58 bytes, got %d', config.length);
+	async configureMemory(config: EBLMemoryConfig): Promise<Buffer> {
+		const ebuConfig = Buffer.alloc(0x58);
+		if (config.header) {
+			if (config.header.length != 0x18)
+				throw new EBLError("Invalid EBL memory config header size!");
+			config.header.copy(ebuConfig, 0);
+		}
 
-		const response = await this.sendCommand(CMD.SET_EBU_CONFIG, config);
+		if (config.entries.length > 4)
+			throw new EBLError("Too many EBL memory config entries!");
+
+		for (let index = 0; index < 4; index++) {
+			const offset = 0x18 + 0x10 * index;
+			ebuConfig.writeUInt32LE(0xFF, offset);
+		}
+
+		for (const [index, entry] of config.entries.entries()) {
+			const offset = 0x18 + 0x10 * index;
+			ebuConfig.writeUInt32LE(entry.cs, offset);
+			ebuConfig.writeUInt32LE(entry.addrsel >>> 0, offset + 4);
+			ebuConfig.writeUInt32LE(entry.buscon >>> 0, offset + 8);
+			ebuConfig.writeUInt32LE(entry.busap >>> 0, offset + 12);
+		}
+
+		const response = await this.sendCommand(CMD.SET_EBU_CONFIG, ebuConfig);
 		if (response.length != 0x14)
 			throw new EBLError('Invalid memory configuration response length: %d', response.length);
 		return response;

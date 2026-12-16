@@ -45,9 +45,22 @@ switch (info.mode) {
 		break;
 }
 
-const flashInfo = await ebl.getFlashInfo();
-console.log(flashInfo);
+if (info.mode == 0xBB) {
+	console.log("configureMemory");
+	await ebl.configureMemory({
+		entries: [{
+			cs: 0,
+			addrsel: 0xA0000021,
+			buscon: 0x400700,
+			busap: 0xC1F84011,
+		}],
+	});
+}
 
+console.log("getFlashInfo");
+const flashInfo = await ebl.getFlashInfo();
+
+console.log("selectFlashDriver");
 await ebl.selectFlashDriver(flashInfo);
 
 console.log("setAddress");

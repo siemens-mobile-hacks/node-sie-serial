@@ -273,10 +273,31 @@ export class Preloader89 extends BaseSerialProtocol {
 
 		const ebl = new EBL(this.port);
 		await ebl.connect({ skipBSL: true });
+
+		const info = ebl.getInfo();
+		debug(sprintf('EBL %s %d.%d, mode %02X', info.name, info.major, info.minor, info.mode));
+		if (info.mode == 0xBB) {
+			await ebl.configureMemory({
+				entries: [
+					{
+						cs: 0,
+						addrsel: 0xA0000021,
+						buscon: 0x00522600,
+						busap: 0xC6905211,
+					},
+					{
+						cs: 2,
+						addrsel: 0xA2000021,
+						buscon: 0x00522600,
+						busap: 0xC6905211,
+					},
+				]
+			});
+		}
 		await ebl.selectFlashDriver(await ebl.getFlashInfo());
 		await ebl.setAddress(0x60000000 + DWD_COPY_SRC);
 		await ebl.sendPacket(DWD_EBL_CMD_READ, payload);
-		return ebl.getInfo();
+		return info;
 	}
 
 	private createRequest(cmd: CMD, argument: number): Request {
