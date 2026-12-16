@@ -11,6 +11,8 @@ const PLATFORM = (process.env.PRELOADER89_PLATFORM ?? 'siemens') as Preloader89P
 const BAUD_RATE = Number(process.env.PRELOADER89_BAUDRATE ?? 921600);
 const RAM_ADDRESS = Number(process.env.PRELOADER89_RAM_ADDRESS ?? 0xB0000000);
 
+const BOOT_KEY = Buffer.from('00112233445566778899aabbccddeeff', 'hex');
+
 const describeHardware = process.env.PRELOADER89_HARDWARE == '1' ? describe : describe.skip;
 
 test('loads the preloader for the detected CPU', async () => {
@@ -45,6 +47,27 @@ test('loads the boot code of the caller', async () => {
 
 	expect(phone.bootCode).toEqual(code);
 	expect(infos).toEqual([{ platform: 'apoxi', cpu: 'pmb8876', bootLoader: 'bsl' }]);
+	await port.close();
+});
+
+test('writes the boot key to the Siemens boot header', async () => {
+	const { port, phone } = await openFakeLoaderPhone();
+	const preloader = new Preloader89(port);
+	const original = Buffer.from(PRELOADER89_SIEMENS_PMB8876);
+	await preloader.connect({ platform: 'siemens', bootKey: BOOT_KEY });
+
+	expect(phone.bootCode).toEqual(Buffer.concat([original.subarray(0, 0x40), BOOT_KEY, original.subarray(0x50)]));
+	expect(PRELOADER89_SIEMENS_PMB8876).toEqual(original);
+	await port.close();
+});
+
+test('rejects an invalid boot key and a preloader without the Siemens boot header', async () => {
+	const { port, phone } = await openFakeLoaderPhone();
+	const preloader = new Preloader89(port);
+
+	await expect(preloader.connect({ platform: 'siemens', bootKey: BOOT_KEY.subarray(1) })).rejects.toThrow('Invalid boot key length: 15');
+	await expect(preloader.connect({ platform: 'apoxi', bootKey: BOOT_KEY })).rejects.toThrow('Siemens boot header');
+	expect(phone.bootCode).toBeUndefined();
 	await port.close();
 });
 

@@ -28,6 +28,12 @@ export async function openPort(path: string, baudRate: number): Promise<AsyncSer
 	}
 }
 
+export function parseBootKey(value: string): Buffer {
+	if (!value.match(/^[0-9a-f]{32}$/i))
+		throw new Error('Boot key must be exactly 32 hex digits.');
+	return Buffer.from(value, 'hex');
+}
+
 async function waitForUSBDevice(selector: string): Promise<void> {
 	let waiting = false;
 	while (!(await WebUSBBinding.list()).some((port) => matchesUSBPath(port.path, selector))) {

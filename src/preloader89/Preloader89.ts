@@ -23,6 +23,12 @@ const UART_FRAME_BITS			= 10;
 const MEMORY_CRC_BYTES_PER_MS	= 100;
 const NO_DATA					= Buffer.alloc(0);
 
+const SIEMENS_MARKER			= 'SIEMENS_BOOTCODE';
+const SIEMENS_MARKER_OFFSET		= 0x28;
+const SIEMENS_BOOT_KEY_OFFSET	= 0x40;
+const SIEMENS_BOOT_KEY_SIZE		= 16;
+const SIEMENS_HEADER_SIZE		= 0x60;
+
 const DWD_CODE_LINK				= 0x1AE0;
 const DWD_COPY_LEN				= 0x89C;
 const DWD_COPY_SRC				= 0x2760;
@@ -73,6 +79,7 @@ export type Preloader89CodeProvider = (info: Preloader89CodeInfo) => Buffer | Pr
 
 export type Preloader89ConnectOptions = BSLOptions & {
 	platform: Preloader89Platform;
+	bootKey?: Buffer;
 	preloaderCode?: Preloader89CodeProvider;
 };
 
@@ -108,6 +115,15 @@ async function loadPreloaderCode(): Promise<Preloader89CodeProvider> {
 	};
 }
 
+function patchBootKey(code: Buffer, bootKey: Buffer) {
+	const marker = code.toString('latin1', SIEMENS_MARKER_OFFSET, SIEMENS_MARKER_OFFSET + SIEMENS_MARKER.length);
+	if (code.length < SIEMENS_HEADER_SIZE || marker != SIEMENS_MARKER)
+		throw new Preloader89Error('Boot key requires a preloader with the Siemens boot header.');
+	const patchedCode = Buffer.from(code);
+	bootKey.copy(patchedCode, SIEMENS_BOOT_KEY_OFFSET);
+	return patchedCode;
+}
+
 function encodeRequest(request: Request) {
 	const header = Buffer.alloc(REQUEST_HEADER_SIZE);
 	header.writeUInt8(request.cmd, 0);
@@ -138,8 +154,15 @@ export class Preloader89 extends BaseSerialProtocol {
 	private readonly lz4HashTable = createLz4HashTable();
 
 	async connect(options: Preloader89ConnectOptions): Promise<void> {
-		const { platform, preloaderCode, ...bslOptions } = options;
-		const getPreloaderCode = preloaderCode ?? await loadPreloaderCode();
+		const { platform, bootKey, preloaderCode, ...bslOptions } = options;
+		if (bootKey && bootKey.length != SIEMENS_BOOT_KEY_SIZE)
+			throw new Preloader89Error('Invalid boot key length: %d, expected: %d', bootKey.length, SIEMENS_BOOT_KEY_SIZE);
+
+		const codeProvider = preloaderCode ?? await loadPreloaderCode();
+		const getPreloaderCode = async (info: Preloader89CodeInfo) => {
+			const code = await codeProvider(info);
+			return bootKey ? patchBootKey(code, bootKey) : code;
+		};
 		const bootStatus = await loadBootCode(this.port, ({ cpu }) => {
 			return getPreloaderCode({ platform, cpu, bootLoader: 'bsl' });
 		}, bslOptions);

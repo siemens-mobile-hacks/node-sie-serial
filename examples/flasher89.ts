@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import { parseArgs } from 'node:util';
 import { sprintf } from 'sprintf-js';
 import { Flasher89, Flasher89Space, Preloader89Platform } from '@sie-js/serial';
-import { openPort } from './utils.js';
+import { openPort, parseBootKey } from './utils.js';
 
 const argv = parseArgs({
 	options: {
@@ -18,6 +18,9 @@ const argv = parseArgs({
 			type: 'string',
 			default: 'siemens'
 		},
+		'boot-key': {
+			type: 'string'
+		},
 		help: {
 			type: 'boolean',
 			short: 'h',
@@ -31,15 +34,20 @@ const argv = parseArgs({
 });
 
 if (argv.values.help || argv.values.usage) {
-	console.log(`USAGE: flasher89.js --port /dev/ttyUSB0 --platform siemens|apoxi`);
+	console.log(`USAGE: flasher89.js --port /dev/ttyUSB0 --platform siemens|apoxi [--boot-key HEX]`);
 	process.exit(0);
 }
+
+const bootKey = argv.values['boot-key'] != undefined ? parseBootKey(argv.values['boot-key']) : undefined;
 
 const port = await openPort(argv.values.port, 115200);
 await port.open();
 
 const flasher = new Flasher89(port);
-await flasher.connect({ platform: argv.values.platform as Preloader89Platform });
+await flasher.connect({
+	platform: argv.values.platform as Preloader89Platform,
+	bootKey,
+});
 await flasher.setSpeed(parseInt(argv.values.baudrate));
 console.log(sprintf('Chip ID: %08X', flasher.getInfo().chipId));
 
